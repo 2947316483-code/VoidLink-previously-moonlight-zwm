@@ -1,0 +1,35 @@
+name: Build VoidLink unsigned IPA
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout VoidLink Integration branch
+        uses: actions/checkout@v4
+        with:
+          repository: The-Fried-Fish/VoidLink-previously-moonlight-zwm
+          ref: Integration
+          submodules: recursive
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build archive without signing
+        run: >-
+          xcodebuild -project VoidLink.xcodeproj -scheme VoidLink
+          -configuration Release -sdk iphoneos
+          -archivePath "$RUNNER_TEMP/VoidLink.xcarchive"
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""
+          build
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH=$(find "$RUNNER_TEMP/VoidLink.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          echo "App: $APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qr VoidLink-unsigned.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoidLink-unsigned-ipa
+          path: VoidLink-unsigned.ipa

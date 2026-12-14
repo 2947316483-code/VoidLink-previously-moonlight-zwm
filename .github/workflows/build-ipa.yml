@@ -15,15 +15,16 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -list -project VoidLink.xcodeproj || true
-      - name: Build archive without signing
+      - name: Archive without signing
         run: |
           set -o pipefail
-          xcodebuild -project VoidLink.xcodeproj -scheme VoidLink -configuration Release -sdk iphoneos -archivePath "$RUNNER_TEMP/VoidLink.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" build 2>&1 | tee "$RUNNER_TEMP/build.log"
+          xcodebuild -project VoidLink.xcodeproj -scheme VoidLink -configuration Release -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/VoidLink.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" archive 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Package unsigned IPA
         if: success()
         run: |
           APP_PATH=$(find "$RUNNER_TEMP/VoidLink.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
           echo "App: $APP_PATH"
+          if [ -z "$APP_PATH" ]; then echo "app bundle not found"; ls -R "$RUNNER_TEMP/VoidLink.xcarchive/Products" || true; exit 1; fi
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -qr VoidLink-unsigned.ipa Payload
@@ -37,10 +38,10 @@ jobs:
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/build.log" ]; then
-            echo "## Build errors" >> "$GITHUB_STEP_SUMMARY"
+            echo "## Build errors" >> "$GITHUB_STEP_SUMMARY" || true
             grep -iE "error:|错误" "$RUNNER_TEMP/build.log" | head -n 15 >> "$GITHUB_STEP_SUMMARY" || true
-            echo "## Tail of build log" >> "$GITHUB_STEP_SUMMARY"
-            tail -n 60 "$RUNNER_TEMP/build.log" >> "$GITHUB_STEP_SUMMARY"
+            echo "## Tail of build log" >> "$GITHUB_STEP_SUMMARY" || true
+            tail -n 60 "$RUNNER_TEMP/build.log" >> "$GITHUB_STEP_SUMMARY" || true
           fi
       - name: Upload build log
         if: always()

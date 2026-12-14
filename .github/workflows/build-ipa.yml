@@ -11,17 +11,16 @@ jobs:
           repository: The-Fried-Fish/VoidLink-previously-moonlight-zwm
           ref: Integration
           submodules: recursive
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Show Xcode version and schemes
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project VoidLink.xcodeproj || true
       - name: Build archive without signing
-        run: >-
-          xcodebuild -project VoidLink.xcodeproj -scheme VoidLink
-          -configuration Release -sdk iphoneos
-          -archivePath "$RUNNER_TEMP/VoidLink.xcarchive"
-          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-          CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""
-          build
+        run: |
+          set -o pipefail
+          xcodebuild -project VoidLink.xcodeproj -scheme VoidLink -configuration Release -sdk iphoneos -archivePath "$RUNNER_TEMP/VoidLink.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" build 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Package unsigned IPA
+        if: success()
         run: |
           APP_PATH=$(find "$RUNNER_TEMP/VoidLink.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
           echo "App: $APP_PATH"
@@ -29,7 +28,14 @@ jobs:
           cp -R "$APP_PATH" Payload/
           zip -qr VoidLink-unsigned.ipa Payload
       - name: Upload IPA
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: VoidLink-unsigned-ipa
           path: VoidLink-unsigned.ipa
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log

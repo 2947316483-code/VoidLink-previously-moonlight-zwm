@@ -33,6 +33,15 @@ jobs:
         with:
           name: VoidLink-unsigned-ipa
           path: VoidLink-unsigned.ipa
+      - name: Publish build log to job summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/build.log" ]; then
+            echo "## Build errors" >> "$GITHUB_STEP_SUMMARY"
+            grep -iE "error:|error " "$RUNNER_TEMP/build.log" | head -n 15 >> "$GITHUB_STEP_SUMMARY" || true
+            echo "## Tail of build log" >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 "$RUNNER_TEMP/build.log" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
